@@ -1,28 +1,26 @@
-# Проверяемые гипотезы о задержках
+# Testable latency hypotheses
 
-Анализ разделяет наблюдения, качество данных и гипотезы. Он не выдаёт вероятность
-причины и не заменяет профилирование. README проекта не изменён.
+The analysis separates observations, data quality, and hypotheses. It does not emit a
+probability for a cause and does not replace profiling. The project README is unchanged.
 
-## Из TUI
+## From the TUI
 
-1. Запустите базовый вариант, желательно не менее 5 повторов.
-2. Нажмите «Запомнить базу». Исходная серия сохранится в памяти до замены базы.
-3. Выберите другой вариант. Если самостоятельно проверили одинаковую задачу,
-   объём и входные данные, отметьте «Одинаковая задача и данные» перед запуском.
-4. Запустите серию. В панели анализа появятся качество, гипотезы и сравнение
-   медиан. Команда базы показана под кнопками.
+1. Run a baseline variant, preferably at least 5 repetitions.
+2. Press **"Remember baseline"**. The base series stays in memory until the baseline is replaced.
+3. Pick another variant. If you verified the same task, work amount, and inputs yourself, mark "Same task and data" before running.
+4. Run the series. The analysis panel shows quality, hypotheses, and a median comparison. The baseline command is shown under the buttons.
 
-Проверять одинаковую работу нужно отдельно: равенство checksum полезно для
-контроля результата, но не гарантирует одинаковые входные данные и объём работы.
-Кнопка «Очистить» очищает текущий результат, сохраняя базу. «Запомнить базу»
-заменяет её и сбрасывает флаг эквивалентности. Изменение команды также сбрасывает
-флаг: для нового варианта нужно новое подтверждение.
+Equal work must be verified separately: equality of checksums is useful for
+result control, but does not guarantee equal inputs and work amount.
+The "Clear" button clears the current result while keeping the baseline. "Remember baseline"
+replaces it and resets the equivalence flag. Changing the command also resets the
+flag: a new variant needs a new confirmation.
 
-Сводка `results/series-*.json` дополнена полем `analysis`. При выбранной базе
-сохраняются `baseline_runs`, `equivalent_work_declared` и `comparison`.
-Исходные измерения и формат JSON runner не изменены.
+The `results/series-*.json` summary has an added `analysis` field. When a baseline is selected,
+`baseline_runs`, `equivalent_work_declared`, and `comparison` are saved.
+The raw measurements and the runner JSON format are unchanged.
 
-## Из CLI
+## From the CLI
 
 ```bash
 python3 scripts/analyze.py results/series-candidate.json
@@ -30,66 +28,65 @@ python3 scripts/analyze.py results/series-candidate.json --baseline results/seri
 python3 scripts/analyze.py results/series-candidate.json --baseline results/series-base.json --json
 ```
 
-Обычный анализ группирует файлы по команде, CPU, kernel, scope и mock: wildcard
-не объединяет разные демо в одну причину. Для сравнения нужен один вариант и
-одна базовая серия. Не передавайте одновременно серию и входящие в неё файлы
-отдельных запусков: это одни и те же наблюдения.
+The regular analysis groups files by command, CPU, kernel, scope, and mock: a wildcard
+does not merge different demos into one cause. A comparison needs one variant and
+one baseline series. Do not pass a series and its individual run files at the same time:
+they are the same observations.
 
-## Что проверяется
+## What is checked
 
-- Ошибочные и отменённые запуски исключаются.
-- Внутри серии должны совпадать команда и условия измерений.
-- Минимум для повторяемости: 3 успешных запуска, каждый не короче 10 мс,
-  коэффициент вариации wall time не выше 10%. Это эвристические ограничения,
-  не тест статистической значимости и не универсальные нормы производительности.
-- Для каждого perf-события требуется известный timing и
-  `time_running / time_enabled >= 0.8`. Сильный multiplexing остаётся в исходных
-  данных, но соответствующее событие не используется как свидетельство причины.
-- Отношения считаются в пределах одного запуска, затем усредняются. Нельзя
-  делить средние из разных наборов доступных событий.
-- Для срабатывания правила признак должен превышать порог хотя бы в 80%
-  доступных измерений; количество наблюдений показывается рядом.
-- Cache events называются generic cache events: их смысл зависит от CPU/PMU.
-  Backend-stall сам по себе не доказывает ожидание памяти. Низкий CPI сам по
-  себе не доказывает отсутствие проблемы.
-- `task_clock / wall time` относится к главному потоку. CPU time `wait4` не
-  подставляется вместо task-clock: у многопоточной цели области учёта различаются.
+- Errored and cancelled runs are excluded.
+- Within a series the command and measurement conditions must match.
+- Minimum for repeatability: 3 successful runs, each at least 10 ms, wall-time
+  coefficient of variation at most 10%. These are heuristic limits,
+  not a statistical-significance test and not universal performance norms.
+- For each perf event a known timing is required and
+  `time_running / time_enabled >= 0.8`. Strong multiplexing stays in the raw
+  data, but that event is not used as evidence of a cause.
+- Ratios are computed within one run, then averaged. You cannot divide means from different sets of available events.
+- For a rule to fire, the signal must exceed the threshold in at least 80% of
+  available measurements; the observation count is shown alongside.
+- Cache events are called generic cache events: their meaning depends on the CPU/PMU.
+  A backend stall by itself does not prove a memory wait. Low CPI by itself
+  does not prove the absence of a problem.
+- `task_clock / wall time` refers to the main thread. The `wait4` CPU time is not
+  substituted for task-clock: for a multithreaded target the accounting domains differ.
 
-Гипотеза содержит наблюдения, альтернативные объяснения, недостающие индикаторы
-и следующий эксперимент. Сортировка учитывает число поддерживающих признаков,
-а не величину несопоставимых процентов. Статус «несколько согласованных признаков»
-требует как минимум двух признаков, полного покрытия серии и повторяемости.
-При недоступном perf остаются наблюдения о системном CPU time и page faults.
+A hypothesis contains observations, alternative explanations, missing indicators,
+and the next experiment. Sorting accounts for the number of supporting signals,
+not the magnitude of incomparable percentages. The "several consistent signals" status
+requires at least two signals, full series coverage, and repeatability.
+When perf is unavailable, observations about system CPU time and page faults remain.
 
-## Сравнение
+## Comparison
 
-Между вариантами должны совпадать CPU, kernel и область учёта. Недостающие
-метаданные, mock или неоднородная серия останавливают сравнение.
-Медианы времени и доступных показателей выводятся отдельно от гипотез.
+The variants must match on CPU, kernel, and accounting domain. Missing
+metadata, a mock, or a heterogeneous series stop the comparison.
+Time medians and available indicators are shown separately from the hypotheses.
 
-Поддержка гипотезы о памяти или ветвлениях появляется только если:
+A memory or branch hypothesis is supported only if:
 
-- пользователь подтвердил эквивалентность работы;
-- обе серии повторяемы;
-- относительное изменение медианы времени больше `max(10%, 2*(CV_A+CV_B))`;
-- число инструкций доступно во всех запусках и медианы отличаются не более чем
-  на 20% (дополнительная проверка, не доказательство эквивалентности);
-- изменение cache misses на инструкцию или branch miss rate более 20% и
-  направлено так же, как изменение времени; события доступны во всех запусках.
+- the user confirmed work equivalence;
+- both series are repeatable;
+- the relative median-time change is greater than `max(10%, 2*(CV_A+CV_B))`;
+- the instruction count is available in all runs and the medians differ by at most
+  20% (an extra check, not a proof of equivalence);
+- the change in cache misses per instruction or branch miss rate is more than 20% and
+  points the same way as the time change; the events are available in all runs.
 
-Отношение к нулевой базе не вычисляется. Ни один порог не является вероятностью
-или доказательством причинности. Отдельные серии не контролируют частоту CPU,
-фон и порядок запуска. Даже совпадение CPU и kernel не доказывает одну и ту же
-физическую машину: модель CPU/PMU пока не сохранена. Используйте одну машину и
-повторите эксперимент с чередованием A/B. Автоматический чередующийся runner,
-сбор scheduler/I/O-трасс и калибровка порогов остаются следующими этапами.
+A ratio to a zero baseline is not computed. No threshold is a probability or a proof
+of causality. Individual series do not control CPU frequency, background, or run order.
+Even matching CPU and kernel does not prove the same physical machine: the CPU/PMU model
+is not yet saved. Use one machine and repeat the experiment with A/B interleaving.
+An automatic interleaved runner, scheduler/I/O trace collection, and threshold
+calibration remain the next steps.
 
-## Проверки
+## Checks
 
-`tests/test_analysis.py` использует явно синтетические данные для проверки
-правил, отказа от необоснованных выводов, сравнения и CLI. Они не выдаются за
-результаты измерений. TUI-тест проверяет выбор базы и сохранение сравнения на
-реально запущенных процессах.
+`tests/test_analysis.py` uses explicitly synthetic data to check the
+rules, the refusal of unjustified conclusions, the comparison, and the CLI. They are not
+presented as measurement results. A TUI test checks baseline selection and comparison
+saving on actually launched processes.
 
 ```bash
 ctest --test-dir build --output-on-failure

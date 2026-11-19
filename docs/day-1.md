@@ -1,56 +1,55 @@
-# Егор Знатнов — 10 ноября 2026
+# Egor Znatnov — 10 November 2026
 
-## Результат
+## Result
 
-Собрана библиотека `latency_metrics` и тест `metrics_probe` для самостоятельной
-проверки счётчиков на Linux. Код компилируется GCC 11.4 в Release, обе проверки
-CTest пройдены. Есть API для передачи модуля в runner и диагностический JSON.
+The `latency_metrics` library and the `metrics_probe` test were built for standalone
+counter verification on Linux. The code compiles with GCC 11.4 in Release, both CTest
+checks pass. There is an API to pass the module to the runner and a diagnostic JSON.
 
-## Что проверено на машине
+## What was verified on the machine
 
-- CPU: Intel Core i5-1340P, 16 логических CPU.
+- CPU: Intel Core i5-1340P, 16 logical CPUs.
 - Kernel: 6.8.0-138-generic, Ubuntu.
-- PMU в sysfs: `cpu_core` (CPU 0–7), `cpu_atom` (CPU 8–15).
-- `perf_event_paranoid=4`, обычный пользователь без effective capabilities.
-- Вне песочницы seccomp выключен; `perf_event_open` всё равно возвращает
-  `EACCES` (errno 13) для cycles, instructions, cache misses и task-clock.
-- Внутри песочницы результат доступа тот же.
-- Утилита `perf` не найдена в PATH. Она не требуется для собственного syscall.
-- Разовый sudo недоступен без интерактивного пароля пользователя.
+- PMU in sysfs: `cpu_core` (CPU 0–7), `cpu_atom` (CPU 8–15).
+- `perf_event_paranoid=4`, a regular user without effective capabilities.
+- Outside the sandbox seccomp is off; `perf_event_open` still returns `EACCES` (errno 13) for cycles, instructions, cache misses, and task-clock.
+- Inside the sandbox the result is the same.
+- The `perf` utility is not found in PATH. It is not required for our own syscall.
+- One-off sudo is unavailable without the user's interactive password.
 
-Системный вызов существует и отвечает ошибкой доступа; аппаратные события
-на этой машине пока не подтверждены успешным открытием/чтением.
-Присутствие PMU и CPU-флагов не доказывает поддержку каждого события.
+The syscall exists and answers with an access error; hardware events
+on this machine are not yet confirmed by a successful open/read.
+The presence of a PMU and CPU flags does not prove support for every event.
 
-## Первый фактический тест
+## First actual test
 
-Вне песочницы: CPU 0, 20 000 000 итераций целочисленного цикла.
+Outside the sandbox: CPU 0, 20 000 000 iterations of an integer loop.
 
-| Показатель | Фактическое значение |
+| Indicator | Actual value |
 | --- | --- |
-| Wall time | 41 098 946 нс |
-| User CPU time (`getrusage`) | 40 896 мкс |
-| System CPU time (`getrusage`) | 101 мкс |
+| Wall time | 41 098 946 ns |
+| User CPU time (`getrusage`) | 40 896 µs |
+| System CPU time (`getrusage`) | 101 µs |
 | Minor page faults | 2 |
 | Major page faults | 0 |
 | Checksum | 1646570607531689071 |
-| Cycles / instructions / cache misses | Недоступны, `EACCES` |
+| Cycles / instructions / cache misses | Unavailable, `EACCES` |
 
-Сырые результаты: `results/2026-11-10-host.json` и
-`results/2026-11-10-sandbox.json`. Это одиночные наблюдения, не benchmark
-производительности и не подтверждение корректности аппаратных счётчиков.
+Raw results: `results/2026-11-10-host.json` and `results/2026-11-10-sandbox.json`.
+These are single observations, not a performance benchmark and not a confirmation
+of hardware-counter correctness.
 
-## Статус задачи первого дня
+## First-day task status
 
-- [x] Выбрана и описана текущая Linux-машина.
-- [x] Выполнена прямая проверка доступа к обязательным событиям.
-- [x] Собрана заготовка модуля: RAII, start/stop, независимые ошибки, JSON.
-- [x] Получены реальные wall/CPU time и resource counters на простом тесте.
-- [ ] Получены первые аппаратные значения cycles/instructions/cache misses.
-- [ ] Машина подтверждена как пригодная для аппаратного демо.
-- [ ] Интерфейс согласован и проверен совместно с runner Сергея.
+- [x] The current Linux machine was chosen and described.
+- [x] Direct access to the mandatory events was verified.
+- [x] A module scaffold was built: RAII, start/stop, independent errors, JSON.
+- [x] Real wall/CPU time and resource counters were obtained on a simple test.
+- [ ] First hardware values for cycles/instructions/cache misses were obtained.
+- [ ] The machine was confirmed as suitable for a hardware demo.
+- [ ] The interface was agreed and jointly checked with Sergey's runner.
 
-Чтобы закрыть аппаратную часть, пользователь из корня репозитория выполняет:
+To close the hardware part, the user runs from the repository root:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -59,8 +58,8 @@ ctest --test-dir build --output-on-failure
 sudo ./build/metrics_probe --cpu 0 --iterations 20000000 --require-hardware > results/2026-11-10-privileged.json
 ```
 
-Затем проверяет код возврата и JSON результата. При сохранении отказа нужна
-машина/настройка с разрешённым perf; менять глобальный sysctl для всех
-пользователей автоматически не требуется. После доступа нужно отдельно
-проверить положительные cycles/instructions, время работы событий и повторить
-замер с большей нагрузкой. Сопоставление с perf stat остаётся задачей дня 4.
+Then checks the return code and the result JSON. If the refusal persists, a machine/setup
+with perf allowed is needed; changing the global sysctl for all users automatically
+is not required. After access, positive cycles/instructions must be checked separately,
+along with event run time, and the measurement repeated with a larger workload.
+Matching against `perf stat` remains the day-4 task.

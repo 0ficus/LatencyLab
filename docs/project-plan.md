@@ -1,189 +1,195 @@
-Источник: https://gist.github.com/ssstepin/90a74c1f0b39e67e9e39be9623aa37df
+Source: https://gist.github.com/ssstepin/90a74c1f0b39e67e9e39be9623aa37df
 
-# Latency Lab — план MVP на 5 дней
+# Latency Lab — MVP plan for 5 days
 
-**Срок:** 10–14 ноября 2026 года. Даты взяты от вашего плана на 10.11.
+**Deadline:** 10–14 November 2026. Dates are taken from your 10.11 plan.
 
-**Команда:** Сергей Степин, Егор Знатнов, Александр Билый.
+**Team:** Sergey Stepin, Egor Znatnov, Alexander Bilyy.
 
-## Что хотим получить
+## What we want to get
 
-Сделать простой инструмент для Linux: пользователь вводит команду запуска программы, инструмент запускает её, собирает несколько метрик и показывает результат в терминальном интерфейсе с короткими пояснениями.
+A simple Linux tool: the user enters a command to run a program, the tool runs it,
+collects a few metrics, and shows the result in a terminal interface with short explanations.
 
-**Главный objective:** к концу пятого дня иметь рабочую программу, которую можно запустить и показать на защите.
+**Main objective:** by the end of the fifth day have a working program that can be
+launched and shown at the defense.
 
-Критерии готовности:
+Readiness criteria:
 
-- [ ] Из TUI можно запустить подготовленную тестовую программу.
-- [ ] После запуска видны время выполнения и доступные метрики.
-- [ ] Рядом с метриками есть понятные объяснения и подсказки, что проверить в коде.
-- [ ] Результат сохраняется в JSON.
-- [ ] Проект запускается по README.
-- [ ] Есть одно подготовленное демо и короткая презентация.
+- [ ] A prepared test program can be launched from the TUI.
+- [ ] After the run, execution time and available metrics are shown.
+- [ ] Metric explanations and hints on what to check in the code appear next to the metrics.
+- [ ] The result is saved to JSON.
+- [ ] The project runs by the README.
+- [ ] There is one prepared demo and a short presentation.
 
-## Что входит в MVP
+## What is in the MVP
 
-- Python TUI: ввод команды, запуск, состояние выполнения, экран результата.
-- Python-обвязка через `subprocess` для вызова C++ runner.
-- C++ runner: запуск исследуемой программы и сбор метрик через `perf_event_open`.
-- Возможность указать один логический CPU для запуска — affinity.
-- Один запуск программы по нажатию кнопки.
-- Простые текстовые пояснения к результатам.
-- Сохранение результата в JSON.
+- Python TUI: command entry, run, running state, result screen.
+- Python glue via `subprocess` to call the C++ runner.
+- C++ runner: launching the target program and collecting metrics via `perf_event_open`.
+- The option to name one logical CPU for the run — affinity.
+- One program run per button press.
+- Simple textual explanations of results.
+- Saving the result to JSON.
 
-Начальные метрики:
+Initial metrics:
 
-| Метрика | Что показываем |
+| Metric | What we show |
 | --- | --- |
-| Время выполнения | Сколько занял запуск программы |
-| CPU cycles | Количество тактов CPU |
-| Instructions | Количество выполненных инструкций |
-| Cache misses | Количество промахов кеша |
+| Execution time | How long the program run took |
+| CPU cycles | The number of CPU cycles |
+| Instructions | The number of executed instructions |
+| Cache misses | The number of cache misses |
 
-Если останется время, добавляем context switches, minor/major page faults и branch misses. Аллокации и блокировки оставляем следующей версии: для них нужна отдельная работа.
+If time remains, we add context switches, minor/major page faults, and branch misses.
+Allocations and locks stay for the next version: they need separate work.
 
-Недоступную метрику показываем как «недоступна», с причиной, если она известна.
+An unavailable metric is shown as "unavailable", with a reason if known.
 
-**За пять дней не делаем:** A/B-сравнение, серии экспериментов, сложную статистику, flame graph, нейросетевой анализ, автоматическое исправление кода и поддержку других ОС.
+**Not done in five days:** A/B comparison, experimental series, complex statistics,
+flame graphs, neural analysis, automatic code fixing, and support for other OSes.
 
-Флаш кешей не включаем в обязательный план. Сначала получаем рабочие измерения. К управлению состоянием кешей возвращаемся, если основной сценарий уже готов.
+Cache flushing is not in the mandatory plan. First we get working measurements.
+We return to cache-state control once the main scenario is ready.
 
-## Кто за что отвечает
+## Who does what
 
-| Участник | Зона ответственности |
+| Member | Responsibility |
 | --- | --- |
-| Сергей | Запуск программы, Python-обвязка, логика запуска в C++ runner, affinity, сохранение результата |
-| Егор | C++ модуль сбора метрик, `perf_event_open`, проверка значений, пояснения к метрикам |
-| Александр | Python TUI, соединение частей, общий список задач, презентация |
+| Sergey | Program launch, Python glue, run logic in the C++ runner, affinity, result saving |
+| Egor | C++ metric-collection module, `perf_event_open`, value verification, metric explanations |
+| Alexander | Python TUI, joining the parts, the overall task list, the presentation |
 
-Сразу разделяем файлы: Сергей работает над запуском и обвязкой, Егор — над модулем метрик, Александр — над интерфейсом. Егор передаёт модуль Сергею через заранее согласованные функции.
+We divide files right away: Sergey works on launch and glue, Egor on the metrics module,
+Alexander on the interface. Egor hands the module to Sergey through agreed-on functions.
 
-## День 1 — 10 ноября
+## Day 1 — 10 November
 
-**Objective: запустить программу через нашу обвязку и договориться, как соединяются части.**
+**Objective: run a program through our glue and agree on how the parts connect.**
 
-| Кто | Задачи на день |
+| Who | Tasks for the day |
 | --- | --- |
-| Сергей | Сделать минимальный C++ runner, который запускает внешнюю команду и дожидается её завершения. Измерить время запуска. Вызвать runner из Python через `subprocess`. |
-| Егор | Проверить, что на выбранной Linux-машине доступны `perf_event_open` и нужные счётчики. Получить первые реальные значения на простом тесте. Сделать заготовку модуля сбора метрик. |
-| Александр | Создать каркас TUI: поле команды, кнопка запуска, место для результатов. Согласовать с командой аргументы runner и формат JSON. Пока подключить тестовый результат. |
+| Sergey | Make a minimal C++ runner that launches an external command and waits for completion. Measure launch time. Call the runner from Python via `subprocess`. |
+| Egor | Verify that `perf_event_open` and the needed counters are available on the chosen Linux machine. Get first real values on a simple test. Make a scaffold of the metric-collection module. |
+| Alexander | Create the TUI skeleton: command field, run button, result area. Agree with the team on the runner arguments and the JSON format. Connect a test result for now. |
 
-**Key results к вечеру:**
+**Key results by the evening:**
 
-- [ ] Выбрана Linux-машина для разработки и демо; проверена доступность счётчиков.
-- [ ] Python вызывает C++ runner, который запускает реальную программу.
-- [ ] Получено время выполнения.
-- [ ] Согласован один пример JSON, который понимают все трое.
-- [ ] TUI открывается и умеет показывать этот пример.
+- [ ] A Linux machine for development and demo was chosen; counter availability verified.
+- [ ] Python calls the C++ runner, which runs a real program.
+- [ ] Execution time was obtained.
+- [ ] One JSON example that all three understand was agreed on.
+- [ ] The TUI opens and can show this example.
 
-## День 2 — 11 ноября
+## Day 2 — 11 November
 
-**Objective: показать реальные метрики в TUI.**
+**Objective: show real metrics in the TUI.**
 
-| Кто | Задачи на день |
+| Who | Tasks for the day |
 | --- | --- |
-| Сергей | Добавить выбор CPU через affinity. Соединить запуск программы с модулем Егора. Записывать результат в JSON, а вывод исследуемой программы сохранять отдельно. |
-| Егор | Подключить cycles, instructions и cache misses к целевой программе. Проверить начало и конец измерения. Передавать значения и ошибки в runner. |
-| Александр | Заменить тестовый результат реальным JSON. Показывать состояние «выполняется», затем таблицу метрик. Обработать ошибку запуска без падения TUI. |
+| Sergey | Add CPU selection via affinity. Connect program launch with Egor's module. Write the result to JSON and keep the target output separate. |
+| Egor | Connect cycles, instructions, and cache misses to the target program. Verify the start and end of measurement. Pass values and errors to the runner. |
+| Alexander | Replace the test result with real JSON. Show a "running" state, then the metric table. Handle a launch error without crashing the TUI. |
 
-**Key results к вечеру:**
+**Key results by the evening:**
 
-- [ ] Программа запускается из TUI без ручного вызова runner.
-- [ ] На экране отображаются время и доступные реальные метрики.
-- [ ] Выбор допустимого CPU работает, неправильный номер даёт понятную ошибку.
-- [ ] Метрики относятся к исследуемой программе, а не к TUI.
-- [ ] Нет смешивания вывода программы с JSON результата.
+- [ ] The program launches from the TUI without manually calling the runner.
+- [ ] The screen shows time and available real metrics.
+- [ ] Valid CPU selection works; a wrong number gives a clear error.
+- [ ] Metrics refer to the target program, not to the TUI.
+- [ ] The program output is not mixed with the result JSON.
 
-## День 3 — 12 ноября
+## Day 3 — 12 November
 
-**Objective: сделать результаты понятными и подготовить одно демо.**
+**Objective: make results understandable and prepare one demo.**
 
-| Кто | Задачи на день |
+| Who | Tasks for the day |
 | --- | --- |
-| Сергей | Добавить обработку отсутствующего файла и ненулевого кода завершения. Сохранять команду запуска вместе с результатом. Подготовить небольшую программу с обходом большой матрицы. |
-| Егор | Написать короткие объяснения метрик и подсказки по проверке возможных причин. Проверить показатели на демо. Если базовые метрики готовы, добавить context switches и page faults. |
-| Александр | Добавить пояснения на экран результата. Сделать понятные подписи и единицы измерения. Добавить открытие результата последнего запуска. |
+| Sergey | Add handling of a missing file and a non-zero exit code. Save the launch command with the result. Prepare a small program with a large-matrix traversal. |
+| Egor | Write short metric explanations and hints for checking possible causes. Verify the values on the demo. If the basic metrics are ready, add context switches and page faults. |
+| Alexander | Add explanations to the result screen. Make clear labels and units. Add opening of the last run result. |
 
-**Key results к вечеру:**
+**Key results by the evening:**
 
-- [ ] Пользователь видит не только числа, но и объяснение их смысла.
-- [ ] Есть готовая тестовая программа и понятная команда для демо.
-- [ ] Результат сохраняется вместе с командой запуска.
-- [ ] Ошибки запуска объясняются пользователю.
+- [ ] The user sees not just numbers but an explanation of their meaning.
+- [ ] There is a ready test program and a clear demo command.
+- [ ] The result is saved with the launch command.
+- [ ] Launch errors are explained to the user.
 
-Формат пояснения можно сделать простым:
+The explanatory format can be simple:
 
-> Cache misses — обращения, при которых нужные данные не найдены в измеряемом кеше. Такие промахи могут увеличивать время работы. Для программы с матрицей стоит проверить порядок обхода данных.
+> Cache misses — accesses where the needed data was not found in the measured cache. Such misses can increase run time. For a matrix program, check the data traversal order.
 
-Не нужно вычислять «процент задержки из-за кеша». Для MVP достаточно объяснить наблюдение и предложить следующую проверку. По одному числу не объявляем причину доказанной.
+There is no need to compute the "percentage of latency caused by cache". For the MVP it is enough to explain the observation and propose the next check. We do not declare a cause proven from a single number.
 
-## День 4 — 13 ноября
+## Day 4 — 13 November
 
-**Objective: проверить общий сценарий и исправить то, что мешает пользоваться программой.**
+**Objective: verify the overall scenario and fix what hinders using the program.**
 
-| Кто | Задачи на день |
+| Who | Tasks for the day |
 | --- | --- |
-| Сергей | Проверить передачу аргументов, неправильный путь и завершение программы с ошибкой. Добавить простой таймаут для зависшего теста. Написать инструкции сборки runner. |
-| Егор | Сопоставить метрики с `perf stat` на том же тесте и при одинаковых настройках. Разобрать крупные расхождения. Проверить случай недоступного счётчика. |
-| Александр | Пройти весь путь через TUI, исправить зависания и нечитаемый вывод. Собрать README из инструкций команды. Начать презентацию. |
+| Sergey | Verify argument passing, a wrong path, and program termination with an error. Add a simple timeout for a hung test. Write runner build instructions. |
+| Egor | Match the metrics against `perf stat` on the same test and settings. Sort out large discrepancies. Check the unavailable-counter case. |
+| Alexander | Walk the whole path through the TUI, fix hangs and unreadable output. Assemble the README from the team's instructions. Start the presentation. |
 
-**Key results к вечеру:**
+**Key results by the evening:**
 
-- [ ] Проект можно собрать и запустить по README.
-- [ ] Корректно обрабатываются: нет файла, программа завершилась с ошибкой, счётчик недоступен, тест завис.
-- [ ] Демо проверено несколько раз на машине для защиты.
-- [ ] Есть рабочая сборка, к которой можно вернуться.
+- [ ] The project can be built and run by the README.
+- [ ] Correct handling of: no file, program ended with an error, counter unavailable, test hung.
+- [ ] The demo was verified several times on the defense machine.
+- [ ] There is a working build to return to.
 
-**После середины дня новые фичи не добавляем.** Доделываем начатое и исправляем ошибки.
+**After midday no new features are added.** We finish what we started and fix bugs.
 
-## День 5 — 14 ноября
+## Day 5 — 14 November
 
-**Objective: подготовить сдачу и уверенно показать работающий MVP.**
+**Objective: prepare the submission and confidently show a working MVP.**
 
-| Кто | Задачи на день |
+| Who | Tasks for the day |
 | --- | --- |
-| Сергей | Проверить запуск по README с чистой директории. Проверить пути и команды демо. Зафиксировать рабочую версию проекта. |
-| Егор | Провести финальный запуск демо и сохранить его результат. Подготовить объяснение показателей и ограничений инструмента. |
-| Александр | Завершить презентацию, записать короткое резервное видео и провести общую репетицию. Проверить ссылки и материалы для сдачи. |
+| Sergey | Verify the run by the README from a clean directory. Verify demo paths and commands. Record a working project version. |
+| Egor | Run the final demo and save its result. Prepare the explanation of the tool's metrics and limitations. |
+| Alexander | Finish the presentation, record a short backup video, and run the general rehearsal. Verify links and submission materials. |
 
-**Key results к сдаче:**
+**Key results for submission:**
 
-- [ ] Репозиторий содержит рабочий код и README.
-- [ ] Известна команда запуска TUI и команда запуска демо.
-- [ ] Сохранён настоящий JSON результата с демонстрационной машины.
-- [ ] Готова презентация на 4–5 слайдов.
-- [ ] Есть резервное видео на случай проблем с live-демо.
-- [ ] Все трое понимают свою часть и могут объяснить её жюри.
+- [ ] The repository contains working code and a README.
+- [ ] The TUI launch command and the demo launch command are known.
+- [ ] A real result JSON from the demo machine is saved.
+- [ ] A 4–5 slide presentation is ready.
+- [ ] There is a backup video in case of live-demo problems.
+- [ ] All three understand their part and can explain it to the jury.
 
-## Как работаем каждый день
+## How we work each day
 
-- В начале дня: 10 минут, каждый говорит, что сегодня делает.
-- Если застряли примерно на час: зовём второго участника, а не тратим весь день в одиночку.
-- В конце дня: вместе запускаем текущую сборку. Проверяем соединение частей ежедневно.
-- На большую задачу сначала делаем минимальный рабочий вариант, потом улучшаем.
-- Задача считается готовой, когда она работает в общем проекте и другой участник её проверил.
-- Планируем примерно 4–5 часов конкретных задач на человека в день. Остальное время оставляем на обсуждения и исправления.
+- At the start of the day: 10 minutes, everyone says what they are doing today.
+- If stuck for about an hour: call a second participant instead of spending the whole day alone.
+- At the end of the day: together we run the current build. We verify the parts connect daily.
+- For a big task, first make a minimal working version, then improve it.
+- A task is done when it works in the overall project and another participant checked it.
+- We plan about 4–5 hours of concrete tasks per person per day. The rest is left for discussions and fixes.
 
-## Если не успеваем
+## If we don't make it
 
-| Проблема | Что делаем |
+| Problem | What we do |
 | --- | --- |
-| Не все счётчики доступны | Показываем доступные и явно подписываем отсутствующие. Не подставляем придуманные значения. |
-| Нет аппаратных счётчиков вообще | Сначала ищем доступную Linux-машину. Пока продолжаем запуск, TUI и время выполнения. Без аппаратных данных не обещаем диагностику кеша. |
-| Не успеваем дополнительные метрики | Оставляем время, cycles, instructions и cache misses. |
-| Не успеваем объяснения | Оставляем короткие описания метрик и одну подсказку для демо с матрицей. |
-| Не успеваем улучшить интерфейс | Сохраняем один экран запуска и один экран результата. |
-| Демо сломалось перед защитой | Показываем сохранённый результат с подписью и резервное видео. |
+| Not all counters available | Show the available ones and explicitly label the missing. Don't substitute invented values. |
+| No hardware counters at all | First look for an available Linux machine. In the meantime keep the launch, the TUI, and execution time. Without hardware data we don't promise cache diagnosis. |
+| We don't make extra metrics | Keep time, cycles, instructions, and cache misses. |
+| We don't make the explanations | Keep short metric descriptions and one hint for the matrix demo. |
+| We don't improve the interface | Keep one launch screen and one result screen. |
+| The demo breaks before the defense | Show the saved result with a caption and the backup video. |
 
-## Что показываем на защите
+## What we show at the defense
 
-1. Проблема: программа работает медленно, разработчику нужны данные для поиска причины.
-2. Архитектура: Python TUI вызывает C++ runner, который запускает программу и собирает метрики.
-3. Демо: запускаем подготовленную программу из TUI.
-4. Результат: показываем время, метрики, пояснения и сохранённый JSON.
-5. Ограничения и развитие: сейчас поддерживается простой Linux-сценарий; далее можно добавить больше метрик и анализ блокировок и аллокаций.
+1. Problem: a program is slow, a developer needs data to find the cause.
+2. Architecture: the Python TUI calls the C++ runner, which runs the program and collects metrics.
+3. Demo: we launch a prepared program from the TUI.
+4. Result: we show time, metrics, explanations, and the saved JSON.
+5. Limitations and evolution: currently a simple Linux scenario is supported; next we can add more metrics and analysis of locks and allocations.
 
-## Ссылки для разработки
+## Development links
 
 - [perf_event_open — Linux man-pages](https://man7.org/linux/man-pages/man2/perf_event_open.2.html)
 - [sched_setaffinity — Linux man-pages](https://man7.org/linux/man-pages/man2/sched_setaffinity.2.html)

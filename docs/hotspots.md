@@ -1,21 +1,21 @@
-# Участки кода: маленький режим профилирования
+# Code hot spots: a small profiling mode
 
-Обычные измерения по-прежнему делает C++ runner с `MetricsCollector`.
-Кнопка **«Участки кода»** открывает отдельный экран: один запуск программы,
-топ-5 мест по сэмплам и пять строк исходника вокруг выбранной строки.
-Стрелки в таблице переключают участок. Других настроек perf в интерфейсе нет.
+Regular measurements are still done by the C++ runner with `MetricsCollector`.
+The **"Code hot spots"** button opens a separate screen: one program run,
+top-5 places by samples, and five source lines around the selected line.
+The arrow keys in the table switch the location. There are no other perf settings in the interface.
 
-[Скриншоты экрана на тестовых данных](screenshots/hotspots/README.md).
+[Screenshots of the screen on test data](screenshots/hotspots/README.md).
 
-## Подготовка на Linux
+## Setup on Linux
 
-Нужны `perf` с поддержкой DWARF/строк исходника и `taskset` из util-linux.
-На Ubuntu пакеты perf обычно называются `linux-tools-common` и
-`linux-tools-$(uname -r)`, на Debian — `linux-perf`.
-Установите подходящий пакет для своей системы; команда `perf version`
-должна работать. В виртуальной машине аппаратные события могут быть недоступны.
+You need `perf` with DWARF/source-line support and `taskset` from util-linux.
+On Ubuntu the perf packages are usually `linux-tools-common` and
+`linux-tools-$(uname -r)`, on Debian — `linux-perf`.
+Install the package that fits your system; `perf version` should work.
+In a virtual machine hardware events may be unavailable.
 
-Пересоберите демо с отладочными символами и сохраните исходники:
+Rebuild the demos with debug symbols and keep the sources:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -23,71 +23,71 @@ cmake --build build -j 2
 python3 -m tui --demo matrix-columns --timeout 30
 ```
 
-Короткие демо могут завершиться раньше, чем наберётся достаточно сэмплов.
-Например, в поле команды увеличьте нагрузку до `./build/demo_matrix 512 10 columns`.
-Далее нажмите **«Участки кода»**, затем **CPU** или **Cache misses**.
-`sample` относится только к обычной серии измерений: профиль запускается один раз.
-Поле CPU используется и здесь; пусто — первый CPU из разрешённого affinity.
-Кнопка «Стоп», закрытие экрана и таймаут останавливают процесс профилирования и цель.
+Short demos may finish before enough samples accumulate.
+For example, increase the load in the command field to `./build/demo_matrix 512 10 columns`.
+Then press **"Code hot spots"**, then **CPU** or **Cache misses**.
+`sample` applies only to the regular measurement series: the profile runs once.
+The CPU field is used here too; empty means the first CPU from the allowed affinity.
+The "Stop" button, closing the screen, and the timeout stop the profiling process and the target.
 
-## Два режима
+## Two modes
 
-| Режим | Что собираем | Как читать результат |
+| Mode | What is collected | How to read the result |
 | --- | --- | --- |
-| CPU | `cpu-clock:u`, частота 99 Гц | Места, где главный поток выполнялся на CPU |
-| Cache misses | `cache-misses:u`, период 1000 событий | Места, около которых зафиксированы сэмплы промахов кеша |
+| CPU | `cpu-clock:u`, frequency 99 Hz | Places where the main thread executed on the CPU |
+| Cache misses | `cache-misses:u`, period 1000 events | Places near which cache-miss samples were recorded |
 
-Собирается только главный поток целевого процесса в user space, включая загрузчик.
-Дочерние процессы и дополнительные потоки не наследуют счётчики.
-Affinity устанавливается через `taskset`; TUI остаётся на своих CPU.
-Команда разбирается через `shlex.split` и передаётся без shell.
-Сначала `perf record` собирает профиль, затем `perf report` разрешает функции и
-`файл:строка`. Строки с одинаковой функцией, местом и бинарником объединяются;
-в таблице остаются пять мест с наибольшим числом сэмплов.
+Only the main thread of the target process is collected, in user space, including the loader.
+Child processes and additional threads do not inherit the counters.
+Affinity is set via `taskset`; the TUI stays on its own CPUs.
+The command is parsed with `shlex.split` and passed without a shell.
+First `perf record` collects the profile, then `perf report` resolves functions and
+`file:line`. Lines with the same function, place, and binary are merged;
+the table keeps the five places with the highest sample count.
 
-**Доля — число сэмплов места / число всех полученных сэмплов**, включая библиотеки
-и неразрешённые адреса. Пять строк не нормируются до 100%.
-Это не процент wall-clock latency и не точное количество промахов.
-CPU-профиль не показывает ожидание блокировки или I/O.
-Для cache misses возможен skid: IP может указывать на соседнюю инструкцию.
-Оптимизация и инлайнинг также влияют на привязку к строкам.
-При числе сэмплов меньше 20 экран просит увеличить объём работы — это подсказка,
-а не порог статистической достоверности.
+**The share is: samples for the place / all samples received**, including libraries
+and unresolved addresses. The five lines are not normalized to 100%.
+This is not a percentage of wall-clock latency and not an exact miss count.
+The CPU profile does not show lock or I/O waits.
+For cache misses there can be skid: the IP may point to a neighboring instruction.
+Optimization and inlining also affect line attribution.
+With fewer than 20 samples the screen asks to increase the workload — this is a hint,
+not a threshold of statistical validity.
 
-Если нет символов или исходник отсутствует по записанному пути, функция/адрес
-остаётся в таблице, а вместо кода показывается объяснение.
-Неизвестные места не скрываются. Для Python отображается нативный код
-интерпретатора, привязка к строкам `.py` не реализована.
+If there are no symbols or the source is missing at the recorded path, the function/address
+stays in the table and an explanation is shown instead of code.
+Unknown places are not hidden. For Python, the native interpreter code is shown;
+attribution to `.py` lines is not implemented.
 
-При запрете perf, неподдерживаемом событии или ошибке программы экран показывает
-ошибку и диагностику, без подмены события или синтетического результата.
-Обычный сбор метрик продолжает работать независимо от этой функции.
+When perf is forbidden, the event is unsupported, or the program errors, the screen shows
+an error and diagnostics, without substituting an event or a synthetic result.
+Regular metric collection keeps working independently of this feature.
 
-## ИИ-диагноз (опционально)
+## AI diagnosis (optional)
 
-> Полная инструкция по настройке (DeepSeek / Ollama / Claude): [docs/llm.md](llm.md).
+> Full configuration instructions (DeepSeek / Ollama / Claude): [docs/llm.md](llm.md).
 
-Кнопка **«ИИ-диагноз»** на экране профиля отправляет внешнему LLM горячий код
-(топ-5 мест с фрагментами исходника) и, если обычная серия уже запущена, её
-метрики и выводы из `analyze`. Модель возвращает короткий вердикт, вероятную
-причину и 2–3 эксперимента для проверки. Это дополнение к правилам `analysis.py`,
-а не замена; обычный диагноз работает и без сети.
+The **"AI diagnosis"** button on the profile screen sends the hot code to an external LLM
+(top-5 places with source snippets) and, if a regular series already ran, its
+metrics and the conclusions of `analyze`. The model returns a short verdict, a probable
+cause, and 2–3 experiments to verify. This is an addition to the `analysis.py` rules,
+not a replacement; the regular diagnosis works without a network too.
 
-По умолчанию используется DeepSeek (OpenAI-совместимый API):
+DeepSeek (an OpenAI-compatible API) is used by default:
 
 ```bash
 export DEEPSEEK_API_KEY=...
 ```
 
-Настраивается переменными окружения:
+Configured via environment variables:
 
-| Переменная | По умолчанию | Назначение |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `LATENCYLAB_LLM_BASE_URL` | `https://api.deepseek.com` | база OpenAI-совместимого API |
-| `LATENCYLAB_LLM_API_KEY` / `DEEPSEEK_API_KEY` | — | ключ; `LATENCYLAB_LLM_API_KEY` приоритетнее |
-| `LATENCYLAB_LLM_MODEL` | `deepseek-chat` | имя модели |
+| `LATENCYLAB_LLM_BASE_URL` | `https://api.deepseek.com` | base of an OpenAI-compatible API |
+| `LATENCYLAB_LLM_API_KEY` / `DEEPSEEK_API_KEY` | — | key; `LATENCYLAB_LLM_API_KEY` takes priority |
+| `LATENCYLAB_LLM_MODEL` | `deepseek-chat` | model name |
 
-**Локально без ключа и без отправки кода наружу** — Ollama:
+**Locally without a key and without sending code outside** — Ollama:
 
 ```bash
 ollama pull qwen2.5-coder:7b
@@ -95,23 +95,23 @@ export LATENCYLAB_LLM_BASE_URL=http://localhost:11434/v1
 export LATENCYLAB_LLM_MODEL=qwen2.5-coder:7b
 ```
 
-Ключ читается только из переменных окружения, нигде не сохраняется и не попадает
-в `results/`. Сам код и метрики передаются настроенному провайдеру; если это
-недопустимо — используйте локальную Ollama. При отсутствии ключа или сети кнопка
-показывает понятную ошибку и не блокирует приложение.
+The key is read only from environment variables, never stored, and never reaches
+`results/`. The code and metrics are sent to the configured provider; if that is
+not acceptable, use a local Ollama. With no key or network, the button shows a clear
+error and does not block the application.
 
-## Файлы
+## Files
 
-В `results/profile-<дата>-<id>/` сохраняются:
+In `results/profile-<date>-<id>/` the following are saved:
 
-- `perf.data` — исходный профиль, если запись была успешна;
-- `hotspots.json` — команда, CPU, событие, параметры perf, статус, топ-5 и число сэмплов;
-- `report.txt`, `report.stderr.txt` — результат и диагностика разрешения символов;
-- `target.stdout.txt` и `record.stderr.txt` — stdout цели и общий stderr цели/perf.
+- `perf.data` — the raw profile, if recording succeeded;
+- `hotspots.json` — command, CPU, event, perf parameters, status, top-5, and sample count;
+- `report.txt`, `report.stderr.txt` — the result and symbol-resolution diagnostics;
+- `target.stdout.txt` and `record.stderr.txt` — the target's stdout and the combined target/perf stderr.
 
-Профили не входят в средние обычной серии и не меняют сохранённую базу сравнения.
-На Linux с разрешённым perf полный цикл дополнительно проверяется тестом
-`test_real_cpu_profile`; в ограниченной среде он пропускается с причиной.
+Profiles are not included in the regular series averages and do not change the saved comparison baseline.
+On Linux with perf allowed, the full cycle is also checked by the
+`test_real_cpu_profile` test; in a restricted environment it is skipped with a reason.
 
-Форматы и параметры: [perf record](https://man7.org/linux/man-pages/man1/perf-record.1.html),
+Formats and parameters: [perf record](https://man7.org/linux/man-pages/man1/perf-record.1.html),
 [perf report](https://man7.org/linux/man-pages/man1/perf-report.1.html).

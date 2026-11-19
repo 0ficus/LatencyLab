@@ -1,116 +1,116 @@
-# Контракт модуля для runner
+# Module contract for the runner
 
-Модуль подключён к внешнему runner в `src/runner/process.cpp`.
-API `MetricsCollector` сохраняется: один объект измеряет один интервал одного потока.
+The module is connected to the external runner in `src/runner/process.cpp`.
+The `MetricsCollector` API is kept: one object measures one interval of one thread.
 
 ```cpp
 #include "latency_lab/metrics.hpp"
-latency_lab::MetricsCollector collector; // текущий поток
+latency_lab::MetricsCollector collector; // the calling thread
 collector.start();
-// измеряемая работа
+// measured work
 const auto& metrics = collector.stop();
 auto json = latency_lab::metrics_json(metrics);
 ```
 
-Линковка CMake: `target_link_libraries(runner PRIVATE latency_metrics)`.
-Сборщик некопируемый и неперемещаемый; один объект — один интервал.
-Повторный `start`, преждевременный или повторный `stop` бросают `logic_error`.
-Отказы отдельного события отражаются в `Metric`, а не бросают исключение.
-Результат `stop()` принадлежит сборщику; скопируйте вектор, если нужен после его
-уничтожения. Потокобезопасность одного экземпляра не предоставляется.
+CMake linking: `target_link_libraries(runner PRIVATE latency_metrics)`.
+The collector is non-copyable and non-movable; one object — one interval.
+Repeated `start`, or premature or repeated `stop`, throw `logic_error`.
+A single event's failure is reflected in `Metric` and does not throw an exception.
+The `stop()` result belongs to the collector; copy the vector if you need it after the
+collector is destroyed. Thread safety of one instance is not provided.
 
-## Внешняя команда
+## External command
 
-Конструктор принимает TID: `MetricsCollector(child_pid)`.
-Для измерения главного потока дочерней программы runner должен:
+The constructor accepts a TID: `MetricsCollector(child_pid)`.
+To measure the main thread of a child program the runner must:
 
-1. Закрепить ребёнка за выбранным CPU и заблокировать перед `exec` через pipe.
-2. В родителе создать collector с PID ребёнка и вызвать `start()`.
-3. Разблокировать ребёнка, выполнить `exec`, дождаться `waitpid`.
-4. Вызвать `stop()`, сериализовать метрики рядом с результатом запуска.
+1. Pin the child to the chosen CPU and block it before `exec` via a pipe.
+2. In the parent, create a collector with the child's PID and call `start()`.
+3. Unblock the child, execute `exec`, wait with `waitpid`.
+4. Call `stop()`, serialize the metrics alongside the run result.
 
-Эта схема реализована в `build/runner`, который Python TUI вызывает через subprocess.
-Runner сначала пинится сам, затем ребёнок наследует одно-CPU affinity. После настройки
-stdout/stderr ребёнок сообщает о готовности через отдельный pipe и ждёт открытия
-счётчиков. Поэтому Python TUI не пинится и не попадает в метрики.
-События открыты с
-`inherit=0`, `cpu=-1`, `exclude_kernel=1`, `exclude_hv=1` и CLOEXEC.
-FD принадлежит родителю; exec дочернего процесса его не закрывает.
-Метрики охватывают указанный поток и включат пользовательскую работу после
-разблокировки до завершения, в том числе загрузчик. Другие потоки и потомки
-не учитываются. Нельзя открывать collector с tid=0 в родителе и считать,
-что он измеряет ребёнка. Нельзя запускать ребёнка до открытия событий:
-для короткой программы измерение будет потеряно.
+This scheme is implemented in `build/runner`, which the Python TUI calls via subprocess.
+The runner first pins itself, then the child inherits the single-CPU affinity. After setting up
+stdout/stderr the child signals readiness via a separate pipe and waits for the counters
+to be opened. Therefore the Python TUI is not pinned and does not appear in the metrics.
+Events are opened with
+`inherit=0`, `cpu=-1`, `exclude_kernel=1`, `exclude_hv=1`, and CLOEXEC.
+The FD belongs to the parent; the child's exec does not close it.
+The metrics cover the given thread and include user work after
+unblocking until completion, including the loader. Other threads and descendants
+are not counted. You cannot open the collector with tid=0 in the parent and expect
+it to measure the child. You cannot start the child before opening the events:
+for a short program the measurement would be lost.
 
 ## JSON v1
 
-`metrics_json` выдаёт только содержимое поля `metrics`. `build/runner` добавляет
-`command`, точный `argv`, фактический `cpu`, `affinity_applied`, `exit_code`, `status`,
-`error`, `elapsed_ns`, `resources`, stdout/stderr и признаки обрезки вывода.
-В stdout runner находится ровно один JSON; вывод цели захватывается в анонимные
-файлы и возвращается внутри JSON, максимум по 64 KiB на поток вывода.
+`metrics_json` emits only the contents of the `metrics` field. `build/runner` adds
+`command`, the exact `argv`, the actual `cpu`, `affinity_applied`, `exit_code`, `status`,
+`error`, `elapsed_ns`, `resources`, stdout/stderr, and output-truncation flags.
+The runner's stdout contains exactly one JSON; the target output is captured into anonymous
+files and returned inside the JSON, up to 64 KiB per output stream.
 
-Вызов: `runner [--cpu N] [--timeout-ms N] -- program [args...]`.
-Python разбирает кавычки через `shlex.split` и передаёт argv без shell.
-Статусы: `ok`, `target_error`, `launch_error`, `timeout`, `cancelled`.
-Ошибки настройки до запуска цели дают ненулевой код самого runner и сообщение в stderr.
+Invocation: `runner [--cpu N] [--timeout-ms N] -- program [args...]`.
+Python parses quotes via `shlex.split` and passes argv without a shell.
+Statuses: `ok`, `target_error`, `launch_error`, `timeout`, `cancelled`.
+Setup errors before the target starts give a non-zero runner exit code and a message on stderr.
 
-Сохранённые `results/2026-11-10-*.json` остаются историческими результатами probe первого дня.
+The saved `results/2026-11-10-*.json` remain the historical first-day probe results.
 
-Каждая метрика содержит:
+Each metric contains:
 
-| Поле | Значение |
+| Field | Value |
 | --- | --- |
-| `status` | `available` или `unavailable` |
-| `value` | Масштабированное число или `null` |
-| `raw_value` | Исходный uint64 или `null` |
-| `unit` | `count` или `ns` |
-| `time_enabled_ns` | Время, когда событие включено |
-| `time_running_ns` | Время, когда событие реально считалось |
-| `errno` | Код ошибки системного вызова, иначе 0 |
-| `reason` | Причина недоступности или `null` |
+| `status` | `available` or `unavailable` |
+| `value` | Scaled value or `null` |
+| `raw_value` | Raw uint64 or `null` |
+| `unit` | `count` or `ns` |
+| `time_enabled_ns` | Time the event was enabled |
+| `time_running_ns` | Time the event actually counted |
+| `errno` | Syscall error code, otherwise 0 |
+| `reason` | Reason for unavailability or `null` |
 
-Формула: `value = raw_value * time_enabled_ns / time_running_ns`.
-Нулевое `time_running_ns`, короткое чтение или отказ ioctl означают недоступность.
-Метрики независимы: включаются и выключаются последовательно, поэтому интервалы
-слегка различаются. Их отношения не гарантируют точную одновременность, особенно
-на очень короткой работе. Сам тест включает небольшой overhead start/stop.
-Не используйте результаты первого дня для строгой оценки IPC.
+Formula: `value = raw_value * time_enabled_ns / time_running_ns`.
+Zero `time_running_ns`, a short read, or an ioctl failure mean unavailability.
+Metrics are independent: they are enabled and disabled sequentially, so the intervals
+differ slightly. Their ratios do not guarantee exact simultaneity, especially
+on very short work. The start/stop itself includes a small overhead.
+Do not use the first-day results for a strict IPC estimate.
 
-У runner `elapsed_ns` — монотонное wall time от разблокировки до завершения цели;
-`resources` возвращаются `wait4` для целевого процесса. Это включает запуск программы.
-У отдельного `metrics_probe` ресурсы по-прежнему получены как дельты `getrusage(RUSAGE_THREAD)`.
-CPU time имеет микросекундные единицы и дискретность учёта ядра; на коротком тесте
-может быть нулевым. Эти поля не заменяют аппаратные значения.
+The runner's `elapsed_ns` is monotonic wall time from unblocking to target completion;
+`resources` come from `wait4` for the target process. This includes program startup.
+For the standalone `metrics_probe` the resources still come as `getrusage(RUSAGE_THREAD)` deltas.
+CPU time has microsecond units and kernel accounting granularity; on a short test
+it can be zero. These fields do not replace the hardware values.
 
-## Смысл базовых метрик
+## Meaning of the basic metrics
 
-- Cycles: такты CPU, учтённые для потока в пользовательском режиме.
-- Instructions: завершённые инструкции в той же области учёта.
-- Cache misses: обобщённое аппаратное событие промахов кеша; конкретный смысл
-  зависит от CPU/PMU. Это не универсальный счётчик всех уровней кеша и не
-  процент времени задержки. Сравнивать нужно при одинаковом CPU и настройках.
+- Cycles: CPU cycles accounted to the thread in user mode.
+- Instructions: retired instructions in the same accounting domain.
+- Cache misses: a generic hardware cache-miss event; the exact meaning depends on
+  the CPU/PMU. It is not a universal counter of all cache levels and not a
+  percentage of latency. Compare at the same CPU and settings.
 
-Сверка с `perf stat` запланирована на 13 ноября, пока не выполнена.
+Cross-checking with `perf stat` is planned for 13 November and is not yet done.
 
-## Расширенные счётчики и диагноз
+## Extended counters and diagnosis
 
-Кроме базовых, runner открывает `cache_references`, `branch_misses`,
-`branches`, `stalled_cycles_backend`, `stalled_cycles_frontend` (аппаратные) и
-`context_switches`, `cpu_migrations` (программные). Первые три
-(cycles/instructions/cache_misses) остаются базовыми — по ним `metrics_probe`
-считает `hardware_counters_available` в строгом режиме. Отдельный счётчик может
-быть недоступен на конкретном CPU/VM; это отражается как `unavailable` с причиной.
+Besides the basic ones, the runner opens `cache_references`, `branch_misses`,
+`branches`, `stalled_cycles_backend`, `stalled_cycles_frontend` (hardware) and
+`context_switches`, `cpu_migrations` (software). The first three
+(cycles/instructions/cache_misses) remain basic — from them `metrics_probe`
+computes `hardware_counters_available` in strict mode. An individual counter may
+be unavailable on a specific CPU/VM; that is reflected as `unavailable` with a reason.
 
-Производные индикаторы и гипотезы о причинах задержки считает `tui/analysis.py`
-(`analyze(outcomes)`). По `results/series-*.json` их печатает
-`python3 scripts/analyze.py`. Гипотезы формулируются как предположения с
-доказательствами и подсказкой, что проверить; по одному числу вердикт не выносится.
+The derived indicators and latency-cause hypotheses are computed by `tui/analysis.py`
+(`analyze(outcomes)`). Given `results/series-*.json`, they are printed by
+`python3 scripts/analyze.py`. Hypotheses are formulated as assumptions with
+evidence and a hint on what to check; no verdict is made from a single number.
 
-## sample в TUI
+## sample in the TUI
 
-`sample` — число отдельных запусков, от 1 до 1000. При авто-CPU первый запуск
-выбирает разрешённый CPU, остальные используют этот же номер. Для каждого запуска
-сохраняется исходный JSON; сводка содержит `statistics` со средним, минимумом,
-максимумом и числом доступных измерений `n`. Ошибочные запуски и недоступные метрики
-не превращаются в нули и не участвуют в среднем. При ошибке или отмене серия останавливается.
+`sample` is the number of separate runs, from 1 to 1000. With auto-CPU the first run
+picks an allowed CPU, the rest use the same number. For each run the raw JSON is
+saved; the summary contains `statistics` with mean, minimum, maximum, and the number
+of available measurements `n`. Errored runs and unavailable metrics are not turned
+into zeros and do not take part in the mean. On error or cancellation the series stops.

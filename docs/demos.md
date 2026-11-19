@@ -1,6 +1,8 @@
-# Готовые демо
+# Ready-made demos
 
-После сборки CMake выберите демо в списке над командой в TUI. Выбор только заполняет команду: размер и число повторений можно изменить вручную. CPU и sample сохраняются.
+After the CMake build, pick a demo from the list above the command line in the TUI.
+Selecting only fills the command: the size and repetition count can be changed manually.
+CPU and sample are kept.
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -8,61 +10,61 @@ cmake --build build -j 2
 python3 -m tui --demo matrix-rows --sample 3
 ```
 
-## Команды для поля TUI
+## Commands for the TUI field
 
-Из корня репозитория:
+From the repository root:
 
-| Демо | Команда |
+| Demo | Command |
 | --- | --- |
-| Массив подряд | `./build/demo_array 32 8 sequential` |
-| Массив с шагом 64 элемента | `./build/demo_array 32 8 strided` |
-| Бинарный поиск | `./build/demo_binary_search 1048576 200000` |
-| Умножение матриц по строкам | `./build/demo_matrix 256 3 rows` |
-| Умножение матриц по столбцам | `./build/demo_matrix 256 3 columns` |
+| Array sequential | `./build/demo_array 32 8 sequential` |
+| Array with stride 64 elements | `./build/demo_array 32 8 strided` |
+| Binary search | `./build/demo_binary_search 1048576 200000` |
+| Matrix multiplication by rows | `./build/demo_matrix 256 3 rows` |
+| Matrix multiplication by columns | `./build/demo_matrix 256 3 columns` |
 
-Можно выбрать демо при запуске TUI: `--demo array-sequential`, `--demo array-strided`, `--demo binary-search`, `--demo matrix-rows` или `--demo matrix-columns`. Старый флаг `--demo` без имени продолжает открывать прежний `demo_target`.
+You can select a demo when starting the TUI: `--demo array-sequential`, `--demo array-strided`, `--demo binary-search`, `--demo matrix-rows`, or `--demo matrix-columns`. The old flag `--demo` without a name keeps opening the previous `demo_target`.
 
-## Массив
+## Array
 
 ```text
 demo_array [size_MB=32] [passes=8] [sequential|strided]
 ```
 
-`size_MB` задаётся в МиБ (1024 × 1024 байт), элементы — `uint64_t`. Последовательный вариант читает массив слева направо. Вариант с большим шагом сначала читает элементы 0, 64, 128 и далее, затем 1, 65, 129 и так далее. Оба обходят весь массив по одному разу за проход.
+`size_MB` is given in MiB (1024 × 1024 bytes), elements are `uint64_t`. The sequential variant reads the array left to right. The large-stride variant first reads elements 0, 64, 128 and so on, then 1, 65, 129, and so on. Both traverse the whole array once per pass.
 
-Параметры: размер 1–512 МиБ, проходы 1–10000. Один элемент меняется между проходами, чтобы повторения зависели от новых входных данных. При одинаковых размере и числе проходов оба порядка дают одинаковый checksum.
+Parameters: size 1–512 MiB, passes 1–10000. One element changes between passes so repetitions depend on new inputs. With equal size and pass count, both orders give the same checksum.
 
-## Бинарный поиск
+## Binary search
 
 ```text
 demo_binary_search [elements=1048576] [queries=200000]
 ```
 
-Создаётся отсортированный массив чётных чисел. Программа выполняет запросы с фиксированным seed=42, часть значений находится, часть отсутствует. В stdout выводятся число найденных значений `hits` и checksum найденных индексов. Между одинаковыми запусками результат воспроизводится.
+A sorted array of even numbers is created. The program runs queries with a fixed seed=42; some values are present, some are absent. The number of found values `hits` and the checksum of found indices are printed to stdout. The result is reproducible between identical runs.
 
-Параметры: 1–67108864 элементов и 1–100000000 запросов. Это именно поиск в памяти, не работа с файлами.
+Parameters: 1–67108864 elements and 1–100000000 queries. This is an in-memory search, not file work.
 
-## Умножение матриц
+## Matrix multiplication
 
 ```text
 demo_matrix [size=256] [passes=3] [rows|columns]
 ```
 
-Оба варианта вычисляют произведение `C = A × B` для квадратных целочисленных матриц, хранящихся по строкам:
+Both variants compute the product `C = A × B` for square integer matrices stored by rows:
 
-- `rows`: порядок циклов `i → k → j`. Внутренний цикл читает строку B и обновляет строку C.
-- `columns`: порядок `i → j → k`. Внутренний цикл читает столбец B с шагом в длину строки.
+- `rows`: loop order `i → k → j`. The inner loop reads a row of B and updates a row of C.
+- `columns`: order `i → j → k`. The inner loop reads a column of B with stride equal to the row length.
 
-Параметры: сторона матрицы 1–1024 и число умножений 1–100. В начале каждого прохода C обнуляется, один элемент A меняется одинаково в обоих вариантах. При одинаковых параметрах итоговые checksum совпадают.
+Parameters: matrix side 1–1024 and multiplications 1–100. At the start of each pass C is zeroed, and one element of A changes identically in both variants. With equal parameters, the final checksums match.
 
-Для более крупной задачи можно поставить, например, `512 3 rows` или `512 3 columns`. При необходимости увеличьте таймаут TUI через `--timeout 30`.
+For a larger task you can set, for example, `512 3 rows` or `512 3 columns`. Increase the TUI timeout via `--timeout 30` if needed.
 
-## Как читать результаты
+## How to read the results
 
-`passes` — число проходов или умножений внутри одного процесса. `sample` — число отдельных запусков этого процесса из TUI. Для бинарного поиска объём работы задаёт `queries`.
+`passes` is the number of passes or multiplications inside one process. `sample` is the number of separate runs of this process from the TUI. For binary search the work amount is set by `queries`.
 
-Runner измеряет весь запуск: выделение и инициализацию памяти, алгоритм, вычисление checksum и вывод. Изменение времени может зависеть от кешей, векторизации и других особенностей CPU и компилятора. Конкретное ускорение не обещается.
+The runner measures the whole run: memory allocation and initialization, the algorithm, checksum computation, and output. A time change can depend on caches, vectorization, and other CPU and compiler specifics. A specific speedup is not promised.
 
-Каждое демо запускается отдельно. Автоматического A/B-сравнения нет. Если PMU недоступен, время и ресурсные показатели видны, а аппаратные метрики остаются недоступными.
+Each demo runs separately. There is no automatic A/B comparison. If the PMU is unavailable, time and resource metrics are visible and hardware metrics stay unavailable.
 
-У каждого бинарника есть `--help`. Контрольные суммы и число найденных значений проверяются тестом `demos_correctness`: для поиска используется Python bisect, для матриц — независимое вычисление произведения на небольших входах.
+Every binary has `--help`. Checksums and found-value counts are checked by the `demos_correctness` test: for search it uses Python bisect, for matrices an independent product computation on small inputs.

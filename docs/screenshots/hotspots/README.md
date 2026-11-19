@@ -1,37 +1,37 @@
-# Экран «Участки кода»
+# "Code hot spots" screen
 
-Скриншоты настоящего Textual-интерфейса из PR #5. **Все числа — синтетические
-тестовые данные для демонстрации интерфейса, а не измерения CPU/cache misses.**
-Эта пометка также находится в заголовке каждого изображения.
-Фрагмент исходника читается из `src/demos/matrix.cpp`.
+Screenshots of the real Textual interface from PR #5. **All numbers are synthetic
+test data to demonstrate the interface, not CPU/cache-miss measurements.**
+This note is also in the header of each image.
+The source snippet is read from `src/demos/matrix.cpp`.
 
 ## CPU, 120×40
 
-Топ-5 мест, функция, файл и пять строк исходника с подсветкой выбранной строки.
+Top-5 places, function, file, and five source lines with the selected line highlighted.
 
-![CPU: демонстрация интерфейса на тестовых данных](cpu-120x40.png)
+![CPU: interface demo on test data](cpu-120x40.png)
 
 ## Cache misses, 120×40
 
-Отдельный режим с предупреждением о приблизительной привязке события к строке.
+A separate mode with a warning about the approximate attribution of the event to a line.
 
-![Cache misses: демонстрация интерфейса на тестовых данных](cache-120x40.png)
+![Cache misses: interface demo on test data](cache-120x40.png)
 
-## Небольшой терминал, 80×24
+## Small terminal, 80×24
 
-Выбранная строка видна; таблица и область результатов поддерживают прокрутку.
+The selected line is visible; the table and the result area support scrolling.
 
-![Терминал 80×24: демонстрация интерфейса на тестовых данных](cpu-80x24.png)
+![80×24 terminal: interface demo on test data](cpu-80x24.png)
 
-## Воспроизведение
+## Reproducing
 
-В корне проекта с установленными Python-зависимостями:
+In the project root with Python dependencies installed:
 
 ```bash
 PYTHONPATH=. python3 docs/screenshots/hotspots/capture.py
 ```
 
-Скрипт открывает приложение через Textual Pilot, подставляет явную тестовую
-фикстуру на границе профилировщика и сохраняет SVG. Бинарник и perf не запускаются.
-PNG отрендерены из SVG через Sharp с density=100. Перед публикацией проверена
-читаемость обоих размеров терминала. Изменений кода приложения для съёмки нет.
+The script opens the app via Textual Pilot, substitutes an explicit test
+fixture at the profiler boundary, and saves SVG. The binary and perf are not launched.
+PNGs are rendered from SVG via Sharp with density=100. Readability of both terminal
+sizes was checked before publishing. There are no application code changes for the capture.

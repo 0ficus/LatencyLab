@@ -1,24 +1,24 @@
 # LatencyLab
 
-LatencyLab запускает вашу программу, собирает метрики CPU и помогает найти места, из-за которых она может работать медленно. Всё в терминале: указываете команду, выбираете число запусков и смотрите результат.
+LatencyLab runs your program, collects CPU metrics, and helps you find the places that make it slow. Everything happens in the terminal: you enter a command, pick the number of runs, and look at the result.
 
-Можно начать с готовых примеров — например, сравнить обход массива подряд и с большим шагом или поменять порядок циклов при умножении матриц.
+You can start from the ready-made examples — for example, compare sequential array traversal with a large-stride traversal, or change the loop order in matrix multiplication.
 
-## Что можно посмотреть
+## What you can see
 
-- Время выполнения: среднее, минимум и максимум по серии запусков.
-- Циклы CPU, инструкции, cache misses, промахи предсказателя ветвлений и другие доступные счётчики.
-- Вывод программы и ресурсные показатели, включая page faults.
-- Гипотезы о причинах замедления и подсказки, что проверить.
-- Топ-5 горячих участков с функцией, файлом, номером строки и фрагментом кода.
+- Execution time: mean, minimum, and maximum across a series of runs.
+- CPU cycles, instructions, cache misses, branch misses, and other available counters.
+- Program output and resource metrics, including page faults.
+- Hypotheses about the cause of a slowdown and hints on what to check.
+- Top-5 hot spots with function, file, line number, and a code snippet.
 
-При желании можно подключить модель к кнопке **«ИИ-диагноз»** и получить дополнительные объяснения и идеи экспериментов.
+You can optionally connect a model to the **"AI diagnosis"** button and get extra explanations and experiment ideas.
 
-## Запуск
+## Running
 
-Нужны **Linux**, компилятор с поддержкой **C++17** и **Python**. Для первого запуска рекомендуем Python 3.11 или новее — эта версия используется в CI. CMake 3.16+ можно установить через `requirements.txt` вместе с остальными зависимостями.
+You need **Linux**, a compiler with **C++17** support, and **Python**. For the first run we recommend Python 3.11 or newer — this version is used in CI. CMake 3.16+ can be installed via `requirements.txt` together with the other dependencies.
 
-Из корня репозитория:
+From the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -31,88 +31,88 @@ cmake --build build -j2
 python3 -m tui --demo --sample 5
 ```
 
-В интерфейсе уже будет команда для демо. Нажмите **«Запустить»** или замените её своим бинарником с аргументами, например `./my_program --size 1024`.
+The interface already contains a demo command. Press **"Run"** or replace it with your own binary and arguments, for example `./my_program --size 1024`.
 
-- **CPU** — один логический процессор для всех запусков. Пустое поле означает первый разрешённый CPU. Сам интерфейс к нему не привязывается.
-- **sample** — число отдельных запусков программы. В статистику входят только успешные запуски.
-- **Стоп** — завершить текущую программу и остановить серию.
+- **CPU** — one logical CPU for all runs. An empty field means the first allowed CPU. The interface itself is not pinned to it.
+- **sample** — the number of separate program runs. Only successful runs are included in the statistics.
+- **Stop** — terminate the current program and stop the series.
 
-По умолчанию один запуск ограничен 10 секундами. Для долгой задачи добавьте `--timeout 30` при запуске TUI.
+By default one run is limited to 10 seconds. For a long task add `--timeout 30` when starting the TUI.
 
-Результаты сохраняются в `results/`: `run-*.json` для отдельных запусков и `series-*.json` для сводки серии.
+Results are saved in `results/`: `run-*.json` for individual runs and `series-*.json` for the series summary.
 
-## Готовые эксперименты
+## Ready-made experiments
 
-Выберите пример в списке над командой или через флаг `--demo`:
+Pick an example from the list above the command line or via the `--demo` flag:
 
-| Пример | Имя для `--demo` | Что можно менять |
+| Example | Name for `--demo` | What you can change |
 | --- | --- | --- |
-| Массив подряд | `array-sequential` | Размер массива и число проходов |
-| Массив с шагом 64 элемента | `array-strided` | Те же параметры для другого порядка чтения |
-| Бинарный поиск | `binary-search` | Число элементов и поисковых запросов |
-| Матрицы по строкам | `matrix-rows` | Размер матриц и число умножений |
-| Матрицы по столбцам | `matrix-columns` | Те же параметры для другого порядка циклов |
+| Array sequential | `array-sequential` | Array size and number of passes |
+| Array with stride 64 elements | `array-strided` | Same parameters for a different read order |
+| Binary search | `binary-search` | Number of elements and queries |
+| Matrices by rows | `matrix-rows` | Matrix size and number of multiplications |
+| Matrices by columns | `matrix-columns` | Same parameters for a different loop order |
 
-Например:
+For example:
 
 ```bash
 python3 -m tui --demo matrix-columns --sample 5 --timeout 30
 ```
 
-Размер задачи редактируется прямо в строке команды. Число проходов внутри программы задаёт работу одного процесса; `sample` определяет, сколько раз запустить этот процесс заново.
+The task size is edited directly in the command line. The number of passes inside the program defines the work of one process; `sample` defines how many times this process is restarted.
 
-[Все команды и параметры демо](docs/demos.md).
+[All demo commands and parameters](docs/demos.md).
 
-## Где именно тратится время
+## Where exactly time is spent
 
-Кнопка **«Участки кода»** открывает отдельный экран профилирования. Выберите **CPU** или **Cache misses** — появятся пять мест с наибольшим числом сэмплов. При выборе строки ниже показывается соответствующий исходник.
+The **"Code hot spots"** button opens a separate profiling screen. Choose **CPU** or **Cache misses** — you'll see the five places with the highest number of samples. Selecting a line shows its source code below.
 
-Для этого режима дополнительно нужны `perf` и `taskset`. Бинарник должен быть собран с отладочными символами, а исходники — доступны по записанным путям. Сборка `RelWithDebInfo` из инструкции выше уже включает символы.
+This mode additionally requires `perf` and `taskset`. The binary must be built with debug symbols, and the sources must be available at the recorded paths. The `RelWithDebInfo` build from the instructions above already includes symbols.
 
-Это один отдельный запуск: поле `sample` к нему не применяется. Если сэмплов мало, увеличьте объём работы программы. Процент в таблице — доля сэмплов события; считать его точным процентом задержки нельзя. Для cache misses привязка к строке приблизительная.
+This is a single run: the `sample` field does not apply to it. If there are too few samples, increase the program's workload. The percentage in the table is the share of samples for the event; it cannot be read as an exact percentage of latency. For cache misses the line attribution is approximate.
 
-[Подготовка и ограничения профилирования](docs/hotspots.md).
+[Profiling setup and limitations](docs/hotspots.md).
 
-## ИИ-диагноз
+## AI diagnosis
 
-После получения профиля можно нажать **«ИИ-диагноз»**. Модель получит горячие фрагменты кода и, если вы уже выполнили обычную серию, её метрики. В ответ она предложит вероятную причину замедления и несколько экспериментов для проверки.
+After getting a profile you can press **"AI diagnosis"**. The model receives the hot code fragments and, if you already ran a regular series, its metrics. In response it proposes a probable cause of the slowdown and a few experiments to verify.
 
-Поддерживаются DeepSeek, Claude и локальный сервер Ollama. Для внешнего сервиса понадобятся настройка и API-ключ; выбранному провайдеру отправляются код и метрики. Обычный разбор метрик работает без подключения модели.
+DeepSeek, Claude, and a local Ollama server are supported. For an external service you'll need configuration and an API key; the selected provider receives the code and metrics. The regular metrics analysis works without a model.
 
-[Как настроить провайдера](docs/llm.md).
+[How to configure a provider](docs/llm.md).
 
-## Если вместо счётчиков прочерки
+## If counters show dashes
 
-Часть событий может быть недоступна из-за прав доступа, настроек VM или особенностей CPU. LatencyLab покажет причину и оставит доступные показатели времени и ресурсов.
+Some events may be unavailable because of permissions, VM settings, or CPU specifics. LatencyLab shows the reason and keeps the available time and resource metrics.
 
-Если доступ ограничен настройкой `perf_event_paranoid`, можно воспользоваться `scripts/enable_perf.sh`. Скрипт объяснит изменение и запросит подтверждение. Ему нужны права root или sudo; настройка меняется для всей машины до перезагрузки. В контейнере или VM этого может быть недостаточно.
+If access is limited by the `perf_event_paranoid` setting, you can use `scripts/enable_perf.sh`. The script explains the change and asks for confirmation. It needs root or sudo; the setting changes for the whole machine until reboot. In a container or VM this may not be enough.
 
-## Что учитывать при замерах
+## What to consider when measuring
 
-Счётчики собираются для главного потока программы в пользовательском режиме, включая запуск и загрузчик. Дополнительные потоки и дочерние процессы в них не входят. Кеши перед запуском не очищаются.
+Counters are collected for the main thread of the program in user mode, including startup and the loader. Additional threads and child processes are not included. Caches are not flushed before the run.
 
-Разница во времени и гипотеза в интерфейсе ещё не доказывают причину. Сравнивайте одинаковый объём работы и проверяйте предположения отдельными изменениями. Для сравнения серий в TUI есть кнопка **«Запомнить базу»**.
+A difference in time and a hypothesis in the interface do not yet prove a cause. Compare equal amounts of work and verify assumptions with separate changes. To compare series in the TUI there is a **"Remember baseline"** button.
 
-На macOS можно посмотреть интерфейс с явно выбранным моком. Настоящие измерения требуют Linux. [Запуск с моком](tui/README.md#мок-для-просмотра-интерфейса).
+On macOS you can view the interface with an explicitly chosen mock. Real measurements require Linux. [Running with the mock](tui/README.md#mock-for-viewing-the-interface).
 
-## Скриншоты
+## Screenshots
 
-- [Демо: экраны и результаты запусков](docs/reports/2026-11-10/README.md). В этой среде аппаратные счётчики были недоступны.
-- [Экран участков кода](docs/screenshots/hotspots/README.md). Числа здесь тестовые, для демонстрации интерфейса.
+- [Demo: screens and run results](docs/reports/2026-11-10/README.md).
+- [Code hot spots screen](docs/screenshots/hotspots/README.md). The numbers here are test data, for demonstrating the interface.
 
-## Документация и разработка
+## Documentation and development
 
-Python отвечает за TUI и обработку результатов, C++ runner — за запуск программы и сбор счётчиков через `MetricsCollector`. Профилирование участков кода использует отдельный запуск через perf.
+Python handles the TUI and result processing; the C++ runner handles running the program and collecting counters via `MetricsCollector`. Code hot spot profiling uses a separate run via perf.
 
-- [Работа с интерфейсом](tui/README.md)
-- [Контракт C++ runner](docs/integration.md)
-- [Как устроен анализ метрик](docs/cause-analysis.md)
+- [Working with the interface](tui/README.md)
+- [C++ runner contract](docs/integration.md)
+- [How metric analysis works](docs/cause-analysis.md)
 
-Проверки после сборки:
+Checks after building:
 
 ```bash
 ctest --test-dir build --output-on-failure
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Тесты, которым нужны недоступные счётчики или perf, могут быть пропущены с указанием причины.
+Tests that need unavailable counters or perf may be skipped with a reason.

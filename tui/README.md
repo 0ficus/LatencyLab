@@ -1,10 +1,10 @@
 # Latency Lab TUI
 
-Textual TUI вызывает настоящий C++ runner через `subprocess`, получает JSON с метриками и сохраняет результат.
+The Textual TUI calls the real C++ runner via `subprocess`, receives JSON with metrics, and saves the result.
 
-## Установка и запуск на Linux
+## Install and run on Linux
 
-Из корня репозитория:
+From the repository root:
 
 ```bash
 python3 -m venv .venv
@@ -15,9 +15,10 @@ cmake --build build -j 2
 python3 -m tui --demo --sample 5
 ```
 
-При обычной Linux-сборке `--demo` подставляет `build/demo_target`. В поле команды можно указать свой бинарник с аргументами, например `./my_program "argument with spaces"`.
+With a regular Linux build, `--demo` substitutes `build/demo_target`. You can enter
+your own binary with arguments in the command field, e.g. `./my_program "argument with spaces"`.
 
-Готовые демо можно выбрать в списке над командой или при старте:
+Ready demos can be selected from the list above the command or at startup:
 
 ```bash
 python3 -m tui --demo array-sequential
@@ -27,78 +28,92 @@ python3 -m tui --demo matrix-rows
 python3 -m tui --demo matrix-columns
 ```
 
-Размеры и число проходов редактируются в поле команды. [Описание и параметры демо](../docs/demos.md).
+Sizes and pass counts are edited in the command field. [Demo description and parameters](../docs/demos.md).
 
-По умолчанию используется `build/runner` относительно корня проекта. Для другой сборки:
+By default `build/runner` is used relative to the project root. For another build:
 
 ```bash
 python3 -m tui --runner ./build-debug/runner
 ```
 
-Можно также задать `LATENCYLAB_RUNNER`. Мок автоматически не выбирается.
+You can also set `LATENCYLAB_RUNNER`. The mock is not selected automatically.
 
-## Поля и результат
+## Fields and result
 
-| Поле | Значение |
+| Field | Value |
 | --- | --- |
-| Список демо | Заполняет команду; «Свой бинарник» позволяет вводить свою |
-| Команда | Бинарник с аргументами; кавычки поддерживаются |
-| CPU | Один логический CPU; пусто — первый разрешённый |
-| sample | Число отдельных последовательных запусков, 1–1000 |
+| Demo list | Fills the command; "Custom binary" lets you enter your own |
+| Command | Binary with arguments; quotes are supported |
+| CPU | One logical CPU; empty — the first allowed |
+| sample | Number of separate sequential runs, 1–1000 |
 
-Все запуски серии используют один и тот же фактический CPU. Python TUI не пинится. Во время выполнения поля заблокированы, а статус показывает номер запуска. Кнопка «Стоп» завершает текущую программу и останавливает серию. Закрытие приложения также останавливает измерение.
+All runs in a series use the same actual CPU. The Python TUI is not pinned. While running,
+the fields are locked and the status shows the run number. The "Stop" button terminates the
+current program and stops the series. Closing the app also stops the measurement.
 
-Таблица показывает среднее, минимум, максимум и число доступных измерений `n` для wall time и четырёх событий `MetricsCollector`: cycles, instructions, cache misses и task-clock. Ошибочные запуски не участвуют в среднем. Недоступная метрика отображается как «—», а не как ноль. Вывод и resource counters показаны для последнего запуска.
+The table shows the mean, minimum, maximum, and the number of available measurements `n`
+for wall time and four `MetricsCollector` events: cycles, instructions, cache misses,
+and task-clock. Errored runs do not take part in the mean. An unavailable metric is shown
+as "—", not as zero. Output and resource counters are shown for the last run.
 
-По умолчанию один запуск ограничен 10 секундами. Можно изменить:
+By default one run is limited to 10 seconds. It can be changed:
 
 ```bash
 python3 -m tui --timeout 30 --sample 3
 ```
 
-Сохраняются:
+Saved:
 
-- `results/run-*.json` — исходный JSON каждого запуска;
-- `results/series-*.json` — команда, запрошенный sample, завершённые запуски, статистика и исходные результаты серии.
+- `results/run-*.json` — the raw JSON of each run;
+- `results/series-*.json` — command, requested sample, completed runs, statistics, and the raw results of the series.
 
-Кнопка **«Участки кода»** открывает CPU/cache-miss профиль отдельного запуска:
-топ-5 мест, выбор строки и фрагмент исходника. Нужны Linux, perf и бинарник с `-g`.
-Профиль сохраняется в `results/profile-*/` и не входит в статистику `sample`.
-[Как подготовить и запустить](../docs/hotspots.md).
+The **"Code hot spots"** button opens the CPU/cache-miss profile of a single run:
+top-5 places, line selection, and a source snippet. You need Linux, perf, and a binary
+built with `-g`. The profile is saved under `results/profile-*/` and is not included in
+the `sample` statistics. [How to set up and run](../docs/hotspots.md).
 
-Там же кнопка **«ИИ-диагноз»** отправляет горячий код и метрики серии внешнему
-LLM (DeepSeek по умолчанию или локальная Ollama; нужен ключ в env либо локальный
-`LATENCYLAB_LLM_BASE_URL`). [Настройка](../docs/hotspots.md#ии-диагноз-опционально).
+There, the **"AI diagnosis"** button sends the hot code and series metrics to an external
+LLM (DeepSeek by default or a local Ollama; you need a key in env or a local
+`LATENCYLAB_LLM_BASE_URL`). [Configuration](../docs/hotspots.md#ai-diagnosis-optional).
 
-## Контракт с runner
+## Contract with the runner
 
 ```text
 runner [--cpu N] [--timeout-ms N] -- program [args...]
 ```
 
-Python разбирает строку через `shlex.split` и передаёт аргументы непосредственно в `execvp`, без shell. `|`, `>`, `&&` и `$()` не исполняются оболочкой. Для измерения простого бинарника это исключает лишний shell-процесс.
+Python parses the string via `shlex.split` and passes the arguments directly to `execvp`,
+without a shell. `|`, `>`, `&&`, and `$()` are not executed by the shell. For measuring a
+simple binary this removes an extra shell process.
 
-Runner печатает в stdout один JSON v1. Вывод цели находится в полях `stdout` и `stderr`, до 64 KiB на каждое, с признаками обрезки. Поля `metrics` совпадают с `metrics_json` из библиотеки Егора. `scope` явно указывает, что аппаратные события относятся к главному потоку цели в пользовательском режиме, включая запуск и загрузчик.
+The runner prints one JSON v1 to stdout. The target output is in the `stdout` and `stderr`
+fields, up to 64 KiB each, with truncation flags. The `metrics` field matches `metrics_json`
+from Egor's library. `scope` explicitly states that hardware events refer to the target's
+main thread in user mode, including startup and the loader.
 
-Если `perf_event_open` запрещён, runner всё равно возвращает настоящее время и ресурсы `wait4`. Аппаратные события остаются `unavailable` с причиной. Подробности: [контракт интеграции](../docs/integration.md).
+If `perf_event_open` is forbidden, the runner still returns real time and `wait4` resources.
+Hardware events stay `unavailable` with a reason. Details: [integration contract](../docs/integration.md).
 
-## Мок для просмотра интерфейса
+## Mock for viewing the interface
 
-Для macOS или разработки интерфейса без Linux можно явно выбрать мок:
+On macOS or for interface development without Linux you can explicitly pick a mock:
 
 ```bash
 python3 -m tui --runner "python3 tui/mock_runner.py --mock-metrics" --demo
 ```
 
-Только флаг `--mock-metrics` включает синтетические аппаратные данные, которые отмечаются в UI. Без него мок запускает программу, но возвращает аппаратные метрики как недоступные. В моке CPU принимается для совместимости, но affinity не применяется.
+Only the `--mock-metrics` flag enables synthetic hardware data, which is marked in the UI.
+Without it the mock runs the program but returns hardware metrics as unavailable. In the mock
+CPU is accepted for compatibility but affinity is not applied.
 
-Если собранного Linux-демо нет, `--demo` подставляет короткую Python-команду для просмотра интерфейса. Это не переключает настоящий runner на мок.
+If there is no built Linux demo, `--demo` substitutes a short Python command for viewing
+the interface. This does not switch the real runner to the mock.
 
-## Тесты
+## Tests
 
 ```bash
 ctest --test-dir build --output-on-failure
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
-Для TUI-тестов с runner из другой директории задайте `LATENCYLAB_TEST_RUNNER=/absolute/path/to/runner`.
+For TUI tests with a runner from another directory, set `LATENCYLAB_TEST_RUNNER=/absolute/path/to/runner`.

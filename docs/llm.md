@@ -1,91 +1,90 @@
-# ИИ-диагноз: настройка LLM
+# AI diagnosis: LLM setup
 
-Кнопка **«ИИ-диагноз»** на экране «Участки кода» отправляет внешней модели
-горячий код (топ-5 мест с фрагментами исходника) и, если обычная серия уже
-запускалась, её метрики и выводы `analyze`. Модель возвращает короткий вердикт,
-вероятную причину задержки и 2–3 эксперимента для проверки. Это дополнение к
-обычному диагнозу `analysis.py`, а не замена: без сети/ключа обычный диагноз
-работает как раньше.
+The **"AI diagnosis"** button on the "Code hot spots" screen sends an external model
+the hot code (top-5 places with source snippets) and, if a regular series already
+ran, its metrics and the `analyze` conclusions. The model returns a short verdict,
+a probable latency cause, and 2–3 experiments to verify. This is an addition to the
+regular `analysis.py` diagnosis, not a replacement: without a network/key the regular
+diagnosis works as before.
 
-Поддерживаются два типа провайдеров:
+Two provider types are supported:
 
-- **OpenAI-совместимый** — DeepSeek (по умолчанию), локальная Ollama или любой
-  другой сервер с эндпоинтом `/v1/chat/completions`.
-- **Anthropic Claude** — через официальный SDK (`anthropic`).
+- **OpenAI-compatible** — DeepSeek (default), a local Ollama, or any other server with a `/v1/chat/completions` endpoint.
+- **Anthropic Claude** — via the official SDK (`anthropic`).
 
-Ключ читается только из переменных окружения, нигде не сохраняется и не
-попадает в `results/` и логи.
+The key is read only from environment variables, never stored, and does not
+reach `results/` or logs.
 
-## Переменные окружения
+## Environment variables
 
-| Переменная | По умолчанию | Назначение |
+| Variable | Default | Purpose |
 | --- | --- | --- |
-| `LATENCYLAB_LLM_PROVIDER` | `auto` | `anthropic` или `openai`. При `auto` выбирается Claude, если задан `ANTHROPIC_API_KEY`, иначе OpenAI-совместимый |
-| `LATENCYLAB_LLM_MODEL` | `deepseek-chat` (openai) / `claude-opus-4-8` (anthropic) | имя модели |
-| `LATENCYLAB_LLM_BASE_URL` | `https://api.deepseek.com` | база OpenAI-совместимого API (игнорируется для Claude) |
-| `LATENCYLAB_LLM_API_KEY` / `DEEPSEEK_API_KEY` | — | ключ OpenAI-совместимого API; первый приоритетнее |
-| `ANTHROPIC_API_KEY` | — | ключ Claude |
+| `LATENCYLAB_LLM_PROVIDER` | `auto` | `anthropic` or `openai`. With `auto` Claude is chosen if `ANTHROPIC_API_KEY` is set, otherwise OpenAI-compatible |
+| `LATENCYLAB_LLM_MODEL` | `deepseek-chat` (openai) / `claude-opus-4-8` (anthropic) | model name |
+| `LATENCYLAB_LLM_BASE_URL` | `https://api.deepseek.com` | base of an OpenAI-compatible API (ignored for Claude) |
+| `LATENCYLAB_LLM_API_KEY` / `DEEPSEEK_API_KEY` | — | OpenAI-compatible API key; the first takes priority |
+| `ANTHROPIC_API_KEY` | — | Claude key |
 
-Переменные читаются один раз на запрос; после изменения перезапустите TUI.
+Variables are read once per request; after a change, restart the TUI.
 
-## 1. DeepSeek (по умолчанию)
+## 1. DeepSeek (default)
 
 ```bash
 export DEEPSEEK_API_KEY="sk-..."
 .venv/bin/python -m tui --demo matrix-columns
 ```
 
-Где взять ключ: [platform.deepseek.com](https://platform.deepseek.com) → API Keys.
+Where to get a key: [platform.deepseek.com](https://platform.deepseek.com) → API Keys.
 
-## 2. Локальная Ollama (без ключа, код не покидает машину)
+## 2. Local Ollama (no key, code does not leave the machine)
 
 ```bash
 ollama pull qwen2.5-coder:7b
-ollama serve &                      # если сервер ещё не запущен
+ollama serve &                      # if the server isn't running yet
 export LATENCYLAB_LLM_BASE_URL=http://localhost:11434/v1
 export LATENCYLAB_LLM_MODEL=qwen2.5-coder:7b
 ```
 
-При отсутствии ключа и заданном `LATENCYLAB_LLM_BASE_URL` провайдер считается
-настроенным — ключ не нужен. Инференс идёт на CPU, поэтому скорость зависит от
-железа; на слабых/переподписанных хостах ответ может идти долго (штатный таймаут
-OpenAI-пути — 60 с, см. `REQUEST_TIMEOUT_S` в `tui/llm.py`).
+With no key and `LATENCYLAB_LLM_BASE_URL` set, the provider is considered
+configured — no key is needed. Inference runs on the CPU, so speed depends on the
+hardware; on weak/oversubscribed hosts the answer can take long (the standard OpenAI-path
+timeout is 60 s, see `REQUEST_TIMEOUT_S` in `tui/llm.py`).
 
 ## 3. Claude (Anthropic)
 
-Нужен пакет `anthropic` (он не входит в основные зависимости):
+The `anthropic` package is required (it is not in the core dependencies):
 
 ```bash
 .venv/bin/pip install anthropic
 export ANTHROPIC_API_KEY="sk-ant-..."
-export LATENCYLAB_LLM_PROVIDER=anthropic        # необязательно: автоопределение по ключу
-export LATENCYLAB_LLM_MODEL=claude-opus-4-8     # по умолчанию
+export LATENCYLAB_LLM_PROVIDER=anthropic        # optional: auto-detected from the key
+export LATENCYLAB_LLM_MODEL=claude-opus-4-8     # default
 ```
 
-Модель по умолчанию — `claude-opus-4-8`. Доступные ID (см. каталог моделей Anthropic):
+The default model is `claude-opus-4-8`. Available IDs (see the Anthropic model catalog):
 
-| Модель | Назначение |
+| Model | Purpose |
 | --- | --- |
-| `claude-opus-4-8` | по умолчанию, самая сильная |
-| `claude-sonnet-5` | дешевле, почти Opus-качество на коде |
-| `claude-haiku-4-5` | самая быстрая и дешёвая |
+| `claude-opus-4-8` | default, the strongest |
+| `claude-sonnet-5` | cheaper, near-Opus quality on code |
+| `claude-haiku-4-5` | the fastest and cheapest |
 
-Для Claude используются нативный Messages API и `ANTHROPIC_API_KEY`; параметры
-`LATENCYLAB_LLM_BASE_URL` / `DEEPSEEK_API_KEY` не задействуются.
+Claude uses the native Messages API and `ANTHROPIC_API_KEY`; the parameters
+`LATENCYLAB_LLM_BASE_URL` / `DEEPSEEK_API_KEY` are not used.
 
-## Автоопределение провайдера
+## Provider auto-detection
 
-Если `LATENCYLAB_LLM_PROVIDER` не задан:
+If `LATENCYLAB_LLM_PROVIDER` is not set:
 
-- задан `ANTHROPIC_API_KEY` → **Claude**;
-- иначе → **OpenAI-совместимый** (DeepSeek по умолчанию, Ollama при заданном base_url).
+- `ANTHROPIC_API_KEY` is set → **Claude**;
+- otherwise → **OpenAI-compatible** (DeepSeek by default, Ollama when a base_url is set).
 
-Явное `LATENCYLAB_LLM_PROVIDER=openai` или `=anthropic` всегда имеет приоритет.
+An explicit `LATENCYLAB_LLM_PROVIDER=openai` or `=anthropic` always takes priority.
 
-## Безопасность
+## Security
 
-- Ключ читается только из env: `os.environ`, без файлов, без логирования.
-- Сам код и метрики передаются выбранному провайдеру. Если отправлять код наружу
-  недопустимо — используйте локальную Ollama.
-- При отсутствии ключа или недоступной сети кнопка «ИИ-диагноз» показывает
-  понятную ошибку и не блокирует приложение.
+- The key is read only from env: `os.environ`, without files, without logging.
+- The code and metrics are sent to the chosen provider. If sending code outside is
+  not acceptable — use a local Ollama.
+- With no key or an unavailable network, the "AI diagnosis" button shows a clear
+  error and does not block the application.
